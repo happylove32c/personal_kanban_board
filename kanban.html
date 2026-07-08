@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kanban Board</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * {
+      --tw-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+    }
+    
+    body {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      min-height: 100vh;
+    }
+    
+    .glass {
+      background: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    
+    .task-card {
+      background: rgba(30, 41, 59, 0.7);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      transition: all 0.2s ease;
+      cursor: move;
+    }
+    
+    .task-card:hover {
+      background: rgba(30, 41, 59, 0.9);
+      border-color: rgba(148, 163, 184, 0.3);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    }
+    
+    .task-card.dragging {
+      opacity: 0.5;
+      transform: rotate(2deg);
+    }
+    
+    .column {
+      background: rgba(15, 23, 42, 0.3);
+      border: 1px dashed rgba(148, 163, 184, 0.15);
+      border-radius: 12px;
+      min-height: 500px;
+      transition: all 0.2s ease;
+    }
+    
+    .column.drag-over {
+      background: rgba(59, 130, 246, 0.1);
+      border-color: rgba(59, 130, 246, 0.3);
+    }
+    
+    .column-title {
+      color: #e2e8f0;
+      font-weight: 600;
+      font-size: 14px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    
+    .task-text {
+      color: #f1f5f9;
+      font-size: 14px;
+      line-height: 1.5;
+      word-wrap: break-word;
+    }
+    
+    input[type="text"] {
+      background: rgba(30, 41, 59, 0.6);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #f1f5f9;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      transition: all 0.2s ease;
+    }
+    
+    input[type="text"]:focus {
+      outline: none;
+      background: rgba(30, 41, 59, 0.9);
+      border-color: rgba(59, 130, 246, 0.5);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+    }
+    
+    input[type="text"]::placeholder {
+      color: rgba(226, 232, 240, 0.5);
+    }
+    
+    button {
+      transition: all 0.2s ease;
+    }
+    
+    .btn-add {
+      background: rgba(59, 130, 246, 0.8);
+      border: none;
+      color: white;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+    }
+    
+    .btn-add:hover {
+      background: rgba(59, 130, 246, 1);
+      box-shadow: 0 8px 16px rgba(59, 130, 246, 0.3);
+    }
+    
+    .btn-add:active {
+      transform: scale(0.98);
+    }
+    
+    .btn-delete {
+      background: rgba(239, 68, 68, 0.6);
+      border: none;
+      color: white;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      cursor: pointer;
+      opacity: 0;
+      transition: all 0.2s ease;
+    }
+    
+    .task-card:hover .btn-delete {
+      opacity: 1;
+    }
+    
+    .btn-delete:hover {
+      background: rgba(239, 68, 68, 1);
+    }
+    
+    .task-count {
+      color: rgba(226, 232, 240, 0.6);
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="min-h-screen p-8">
+    <div class="max-w-7xl mx-auto">
+      <!-- Header -->
+      <div class="mb-12">
+        <h1 class="text-4xl font-bold text-white mb-4">Kanban Board</h1>
+        <p class="text-gray-400">Organize your tasks across three stages</p>
+      </div>
+      
+      <!-- Add Task Section -->
+      <div class="glass rounded-lg p-6 mb-8">
+        <label class="block text-sm font-medium text-gray-300 mb-3">Add new task</label>
+        <div class="flex gap-3">
+          <input
+            id="taskInput"
+            type="text"
+            placeholder="Enter task title..."
+            class="flex-1"
+          />
+          <button id="addBtn" class="btn-add">Add task</button>
+        </div>
+      </div>
+      
+      <!-- Kanban Columns -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- To-Do Column -->
+        <div class="column" data-status="todo">
+          <div class="p-4 border-b border-gray-700 sticky top-6 p-4 pt-6 glass z-50 rounded-t-lg">
+            <div class="flex items-center justify-between">
+              <h2 class="column-title">📋 To-Do</h2>
+              <span class="task-count" id="count-todo">0</span>
+            </div>
+          </div>
+          <div id="tasks-todo" class="column-tasks p-4 space-y-3"></div>
+        </div>
+        
+        <!-- Ongoing Column -->
+        <div class="column" data-status="ongoing">
+          <div class="p-4 border-b border-gray-700 z-50 sticky rounded-t-lg top-6 p-4 pt-6 glass">
+            <div class="flex items-center justify-between">
+              <h2 class="column-title">⚙️ Ongoing</h2>
+              <span class="task-count" id="count-ongoing">0</span>
+            </div>
+          </div>
+          <div id="tasks-ongoing" class="column-tasks p-4 space-y-3"></div>
+        </div>
+        
+        <!-- Complete Column -->
+        <div class="column" data-status="complete">
+          <div class="p-4 border-b border-gray-700 sticky top-6 p-4 pt-6 z-50 glass rounded-t-lg">
+            <div class="flex items-center justify-between">
+              <h2 class="column-title">✅ Complete</h2>
+              <span class="task-count" id="count-complete">0</span>
+            </div>
+          </div>
+          <div id="tasks-complete" class="column-tasks p-4 space-y-3"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'kanban_tasks';
+    let tasks = [];
+    let draggedTask = null;
+
+    // Initialize
+    loadTasks();
+    render();
+    attachEventListeners();
+
+    // Load tasks from local storage
+    function loadTasks() {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      tasks = stored ? JSON.parse(stored) : [];
+    }
+
+    // Save tasks to local storage
+    function saveTasks() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    }
+
+    // Generate unique ID
+    function generateId() {
+      return Date.now().toString(36) + Math.random().toString(36).substr(2);
+    }
+
+    // Add new task
+    function addTask() {
+      const input = document.getElementById('taskInput');
+      const title = input.value.trim();
+
+      if (!title) {
+        input.focus();
+        return;
+      }
+
+      // Capitalize first letter, make rest lowercase
+      const capitalizedTitle = title.charAt(0).toUpperCase() + title.slice(1).toLowerCase();
+
+      tasks.push({
+        id: generateId(),
+        title: capitalizedTitle,
+        status: 'todo'
+      });
+
+      input.value = '';
+      saveTasks();
+      render();
+      input.focus();
+    }
+
+    // Delete task
+    function deleteTask(id) {
+      tasks = tasks.filter(task => task.id !== id);
+      saveTasks();
+      render();
+    }
+
+    // Render UI
+    function render() {
+      // Clear columns
+      ['todo', 'ongoing', 'complete'].forEach(status => {
+        document.getElementById(`tasks-${status}`).innerHTML = '';
+        document.getElementById(`count-${status}`).textContent = 
+          tasks.filter(t => t.status === status).length;
+      });
+
+      // Render tasks
+      tasks.forEach(task => {
+        const taskEl = document.createElement('div');
+        taskEl.className = 'task-card p-3 rounded-lg';
+        taskEl.draggable = true;
+        taskEl.dataset.id = task.id;
+
+        taskEl.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <p class="task-text flex-1">${escapeHtml(task.title)}</p>
+            <button class="btn-delete" onclick="deleteTask('${task.id}')">✕</button>
+          </div>
+        `;
+
+        document.getElementById(`tasks-${task.status}`).appendChild(taskEl);
+      });
+
+      updateDragListeners();
+    }
+
+    // Update drag listeners
+    function updateDragListeners() {
+      document.querySelectorAll('.task-card').forEach(card => {
+        card.addEventListener('dragstart', handleDragStart);
+        card.addEventListener('dragend', handleDragEnd);
+      });
+
+      document.querySelectorAll('.column').forEach(col => {
+        col.addEventListener('dragover', handleDragOver);
+        col.addEventListener('drop', handleDrop);
+        col.addEventListener('dragleave', handleDragLeave);
+      });
+    }
+
+    // Drag handlers
+    function handleDragStart(e) {
+      draggedTask = this.dataset.id;
+      this.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    }
+
+    function handleDragEnd(e) {
+      this.classList.remove('dragging');
+      document.querySelectorAll('.column').forEach(col => {
+        col.classList.remove('drag-over');
+      });
+    }
+
+    function handleDragOver(e) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      this.classList.add('drag-over');
+    }
+
+    function handleDragLeave(e) {
+      if (e.target === this) {
+        this.classList.remove('drag-over');
+      }
+    }
+
+    function handleDrop(e) {
+      e.preventDefault();
+      this.classList.remove('drag-over');
+
+      if (draggedTask) {
+        const newStatus = this.dataset.status;
+        const task = tasks.find(t => t.id === draggedTask);
+        if (task) {
+          task.status = newStatus;
+          saveTasks();
+          render();
+        }
+      }
+      draggedTask = null;
+    }
+
+    // Event listeners
+    function attachEventListeners() {
+      document.getElementById('addBtn').addEventListener('click', addTask);
+      document.getElementById('taskInput').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') addTask();
+      });
+    }
+
+    // Escape HTML
+    function escapeHtml(text) {
+      const map = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+      };
+      return text.replace(/[&<>"']/g, char => map[char]);
+    }
+  </script>
+</body>
+</html>
